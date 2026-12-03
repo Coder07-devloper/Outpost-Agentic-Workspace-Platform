@@ -1,0 +1,15 @@
+"use client";
+
+
+import dynamic from "next/dynamic";
+
+//BlockNote's editor touches `window` during creation, so it can't run during Next's SR pass.
+//ssr: false only works from withtin a client boundary, hence this thin wrapper module - 
+// server components( the workspace and sshhared pages) import from here instead.
+
+export const DocEditor=dynamic(
+    ()=>import("@/components/DocEditor").then((m)=>m.DocEditor),
+    {
+        ssr:false,
+    },
+);
