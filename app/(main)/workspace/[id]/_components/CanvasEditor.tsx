@@ -2,12 +2,12 @@
 
 import { useWorkspaceEditors } from '@/components/WorkspaceEditorContext';
 import { useUser } from '@clerk/nextjs';
-import { currentUser } from '@clerk/nextjs/server';
 import React, { useMemo, useRef } from 'react'
 import {useSyncDemo} from "@tldraw/sync"
 import { atom, 
     computed, 
     createTLCurrentUser, 
+    createShapeId,
     createUserId, 
     DefaultToolbar, 
     DefaultToolbarContent,
@@ -16,11 +16,55 @@ import { atom,
     type TLComponents, 
     Tldraw, 
     type TLEditorSnapshot,
-     UserRecordType } from 'tldraw';
+     UserRecordType,
+     TldrawUiButton,
+     useEditor } from 'tldraw';
 import { colorForUser } from '@/lib/utils';
 import { Prisma } from '@/lib/generated/prisma/client';
 import { saveCanvasContent } from '@/actions/canvas';
+import { EntityTableShapeUtil } from '@/components/EntityTable/EntityTableShapeUtil';
+import {
+    ENTITY_TABLE_DEFAULT_WIDTH,
+    entityTableHeight,
+    type EntityTableRow,
+} from '@/components/EntityTable/types';
 import "tldraw/tldraw.css";
+import { Database } from 'lucide-react';
+
+const ENTITY_TABLE_SHAPE_UTILS = [EntityTableShapeUtil];
+
+function AddEntityTableButton() {
+    const editor = useEditor();
+
+    const addTable = () => {
+        const viewport = editor.getViewportPageBounds();
+        const rows: EntityTableRow[] = [
+            { id: crypto.randomUUID(), name: "id", dataType: "uuid", isPK: true, isFK: false },
+            { id: crypto.randomUUID(), name: "created_at", dataType: "timestamptz", isPK: false, isFK: false },
+        ];
+        const id = createShapeId();
+
+        editor.createShape({
+            id,
+            type: "entity-table",
+            x: viewport.x + (viewport.w - ENTITY_TABLE_DEFAULT_WIDTH) / 2,
+            y: viewport.y + (viewport.h - entityTableHeight(rows.length)) / 2,
+            props: {
+                w: ENTITY_TABLE_DEFAULT_WIDTH,
+                h: entityTableHeight(rows.length),
+                tableName: "new_table",
+                rows,
+            },
+        });
+        editor.select(id);
+    };
+
+    return (
+        <TldrawUiButton type="tool" tooltip="Add table" aria-label="Add table" onClick={addTable}>
+            <Database className="size-4" />
+        </TldrawUiButton>
+    );
+}
 
 //save once drawing pauses for a second, not on every change.
 const SAVE_DEBOUNCE_MS = 1000;
@@ -34,7 +78,7 @@ const components: TLComponents={
     MainMenu: null,
     Toolbar: () => (
         <DefaultToolbar orientation="vertical">
-            {/* {TODO: Add tabble button (ERD step)} */}
+            <AddEntityTableButton />
             <DefaultToolbarContent/>
         </DefaultToolbar>
     ),
@@ -89,7 +133,11 @@ const CanvasEditor = ({
         });
     }, [userId, userName]);
 
-    const store = useSyncDemo({roomId: `outpost-${workspaceId}`, users});
+    const store = useSyncDemo({
+        roomId: `outpost-${workspaceId}`,
+        users,
+        shapeUtils: ENTITY_TABLE_SHAPE_UTILS,
+    });
 
     // Runs once tldraw is ready. editor is the object for reading and changing the canvas.
     const handleMount = (editor: Editor) => {
@@ -130,6 +178,7 @@ const CanvasEditor = ({
 
       return <div className='isolate h-full [&_.tlui-main-toolbar--vertical]:top-4!'>
         <Tldraw store={store}
+        shapeUtils={ENTITY_TABLE_SHAPE_UTILS}
         user={currentUser}
         onMount={handleMount}
         components={components}

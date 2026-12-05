@@ -37,23 +37,28 @@ export class SupabaseYjsProvider{
             config : { broadcast:{ self : false}},
         });
 
-        this.channel.on("broadcast", {event:"update"}, ({payload}) => {
-            Y.applyUpdate(this.doc, fromBase64(payload.update), this)
+        this.channel.on("broadcast", {event:"update"}, (message) => {
+            if (typeof message?.payload?.update !== "string") return;
+            Y.applyUpdate(this.doc, fromBase64(message.payload.update), this)
         })
 
         // Someone's cursor or name changed: show it.
-        .on("broadcast", { event : "awareness"}, ({payload})=>{
-            applyAwarenessUpdate(this.awareness, fromBase64(payload.update), this);
+        .on("broadcast", { event : "awareness"}, (message)=>{
+            if (typeof message?.payload?.update !== "string") return;
+            applyAwarenessUpdate(this.awareness, fromBase64(message.payload.update), this);
         })
 
         // Someone just joined and asked for the latest state: send them ours
         .on("broadcast", {event: "sync-request"}, ()=>{
             this.sendFullState();
         }) // 2. Join the channel
-         .subscribe((status) => {
+         .subscribe((status, error) => {
             if(status !== "SUBSCRIBED"){
                 //Couldn't connect: open the editor anyway, with the copy saved in Postgres.
                 this.subscribed = false;
+                if (status === "CHANNEL_ERROR" || status === "TIMED_OUT") {
+                    console.error("Supabase document collaboration failed to connect:", error ?? status);
+                }
                 this.markReady();
                 return;
             }

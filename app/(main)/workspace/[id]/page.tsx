@@ -13,6 +13,7 @@ import CanvasEditor from './_components/CanvasEditor';
 import { TLEditorSnapshot } from 'tldraw';
 import { DocEditor } from '@/components/DocEditorLoader';
 import { Block } from '@blocknote/core';
+import { AgentToggleButton } from './_components/AgentToggleButton';
 
 type ViewMode ="doc" | "canvas" | "both";
 
@@ -26,7 +27,7 @@ const WorkspacePage = async ({
 }: PageProps<"/workspace/[id]">) => {
 
   const {id} = await params;
-  const {view: viewParam } = await searchParams;
+  const {view: viewParam, prompt } = await searchParams;
   const view = parseViewMode(viewParam);
 
 // 404 rather than 403 so outsiders can't tell whether a workspace id exists.
@@ -78,6 +79,8 @@ const showCanvas = view === "canvas" || view === "both";
         <div className='flex flex-1 items-center justify-end gap-2'>
             {/* {TODO: ShareDialog, AgentToggleButton} */}
             {/* Share and Agent Button */}
+
+            <AgentToggleButton workspaceId={id} initialPrompt={typeof prompt === "string" ? prompt: undefined}/>
         </div>
         </header>
 
