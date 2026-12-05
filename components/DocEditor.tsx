@@ -6,7 +6,7 @@ import React, { useEffect } from 'react'
 import {useCreateBlockNote} from "@blocknote/react";
 import {BlockNoteView} from "@blocknote/mantine";
 import { outpostDarkTheme } from '@/lib/blocknote-theme';
-import "@blocknote/mantine/Styles.css";
+import "@blocknote/mantine/style.css";
 import type { Prisma } from '@/lib/generated/prisma/client';
 import { saveDocContent } from '@/actions/doc';
 import { SupabaseYjsProvider } from '@/lib/supabase-yjs-provider';
@@ -14,7 +14,7 @@ import * as Y from "yjs";
 import { useCollaborativeDoc } from '@/hooks/use-collaborative-doc';
 import { useUser } from '@clerk/nextjs';
 import { colorForUser } from '@/lib/utils';
-import { CollaborationExtension } from '@blocknote/core/y';
+import { CollaborationExtension } from '@blocknote/core/yjs';
 import { toBase64 } from '@/lib/base64';
 
 type DocEditorProps = {
