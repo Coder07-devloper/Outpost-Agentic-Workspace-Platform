@@ -60,11 +60,16 @@ export class SupabaseYjsProvider{
                 //Couldn't connect: open the editor anyway, with the copy saved in Postgres.
                 this.subscribed = false;
                 if (status === "CHANNEL_ERROR" || status === "TIMED_OUT") {
-                    if (error?.message === "channel error: transport failure") {
+                    if (
+                        status === "TIMED_OUT" ||
+                        error?.message === "channel error: transport failure"
+                    ) {
                         // Supabase can emit this during a short WebSocket interruption while
-                        // its Realtime client is reconnecting. Keep it out of Next's fatal
-                        // development overlay; server/join errors still use console.error.
-                        console.warn("Supabase document collaboration is reconnecting.");
+                        // its Realtime client is reconnecting. Keep transient transport and
+                        // timeout statuses out of Next's fatal development overlay.
+                        console.warn(
+                            "Supabase document collaboration is reconnecting after a temporary connection delay.",
+                        );
                     } else {
                         console.error("Supabase document collaboration failed to connect:", error ?? status);
                     }
