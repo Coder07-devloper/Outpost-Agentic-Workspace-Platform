@@ -14,6 +14,9 @@ import { TLEditorSnapshot } from 'tldraw';
 import { DocEditor } from '@/components/DocEditorLoader';
 import { Block } from '@blocknote/core';
 import { AgentToggleButton } from './_components/AgentToggleButton';
+import PlanButton from '@/components/PlanButton';
+import { getEntitlements, workspaceOwnerId } from '@/lib/billing';
+import { WorkspaceShareDialog } from './_components/WorkspaceShareDialog';
 
 type ViewMode ="doc" | "canvas" | "both";
 
@@ -35,11 +38,15 @@ if(!(await canAccessWorkspace(id))) notFound();
 
 const workspace = await prisma.workspace.findUnique({
     where : {id},
-    select: {name: true, 
+    select: {name: true, shareToken: true,
+        clerkOrgId: true,
+        creator: {select: {clerkId: true}},
         doc: {select: {content: true, yjsState: true}},
         canvas: {select: {content: true}}},
 });
 if(!workspace) notFound();
+
+const entitlements = await getEntitlements(workspaceOwnerId(workspace));
 
 const showDoc = view === "doc" || view === "both";
 const showCanvas = view === "canvas" || view === "both";
@@ -77,8 +84,16 @@ const showCanvas = view === "canvas" || view === "both";
         </div>
 
         <div className='flex flex-1 items-center justify-end gap-2'>
-            {/* {TODO: ShareDialog, AgentToggleButton} */}
-            {/* Share and Agent Button */}
+
+            <PlanButton upgradeOnlyWhenOut/>
+            <WorkspaceShareDialog
+                workspaceId={id}
+                initialShareToken={workspace.shareToken}
+                canShare={entitlements.publicSharing}
+                canExportPdf={entitlements.pdfExport}
+                showDoc={showDoc}
+                showCanvas={showCanvas}
+            />
 
             <AgentToggleButton workspaceId={id} initialPrompt={typeof prompt === "string" ? prompt: undefined}/>
         </div>

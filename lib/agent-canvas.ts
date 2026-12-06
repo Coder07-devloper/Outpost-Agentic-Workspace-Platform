@@ -1,4 +1,5 @@
-import { EntityTableShape } from "@/components/EntityTable/EntityTableComponent";
+import type { EntityRow, EntityTableShape } from "@/components/EntityTable/EntityTableShape";
+import { getTableHeight, newRow, rowAnchorY, TABLE_WIDTH } from "@/components/EntityTable/EntityTableShape";
 import { 
     createShapeId,
     toRichText,
@@ -8,7 +9,7 @@ import {
     type TLShapePartial,
     type VecModel,
  } from "tldraw";
-import { fail, normalizeModelText, ok } from "./agent-tools";
+import { canvasToolDefs, fail, normalizeModelText, ok, ToolResult } from "./agent-tools";
 
 
 export type ShapeIdMap = Map<string, TLShapeId>;
@@ -62,6 +63,14 @@ function resolveNewId(idMap: ShapeIdMap, callerId: string){
 
 function lookupShape(editor: Editor, idMap: ShapeIdMap, id: string){
     return editor.getShape(idMap.get(id) ?? (id as TLShapeId));
+}
+
+// Same, but only returns it if it's one of  our ERD tables.
+function lookupTable(editor: Editor, idMap: ShapeIdMap, id: string){
+    const shape = lookupShape(editor, idMap, id);
+    return shape?.type === "entity-table"
+    ? (shape as EntityTableShape)
+    : undefined;
 }
 
 // Where an arrow should attach on a table: the vertical center of the named column's row.
@@ -121,3 +130,161 @@ function createArrowBetween(
 
     return ok();
 }
+
+
+function fontSizeToStyle(px: number){
+    if (px <= 18) return "s";
+    if (px <= 24) return "m";
+    if (px <= 36) return "l";
+    return "xl";
+}
+
+export function executeCanvasTool(editor: Editor, idMap: ShapeIdMap, toolName: string, rawInput: unknown): ToolResult {
+  const defs = canvasToolDefs;
+  switch (toolName) {
+    case "createRectangle":
+    case "createEllipse": {
+      const input = defs[toolName].inputSchema.parse(rawInput);
+      editor.createShape({
+        id: resolveNewId(idMap, input.id),
+        type: "geo",
+        x: input.position.x,
+        y: input.position.y,
+        props: {
+          geo: toolName === "createRectangle" ? "rectangle" : "ellipse",
+          w: input.width,
+          h: input.height,
+          ...(input.label && { richText: richText(input.label) }),
+        },
+      });
+      return ok();
+    }
+
+    case "createText": {
+      const input = defs.createText.inputSchema.parse(rawInput);
+      editor.createShape({
+        id: resolveNewId(idMap, input.id),
+        type: "text",
+        x: input.position.x,
+        y: input.position.y,
+        props: { richText: richText(input.text), ...(input.fontSize && { size: fontSizeToStyle(input.fontSize) }) },
+      });
+      return ok();
+    }
+
+    case "createArrow": {
+      const input = defs.createArrow.inputSchema.parse(rawInput);
+      const from = lookupShape(editor, idMap, input.fromShapeId);
+      const to = lookupShape(editor, idMap, input.toShapeId);
+      if (!from || !to) return fail("fromShapeId or toShapeId does not refer to a known shape");
+      return createArrowBetween(editor, resolveNewId(idMap, input.id), { id: from.id }, { id: to.id }, input.label);
+    }
+
+    case "updateShape": {
+      const input = defs.updateShape.inputSchema.parse(rawInput);
+      const shape = lookupShape(editor, idMap, input.id);
+      if (!shape) return fail("Unknown shape id");
+      // Shape type is only known at runtime, so the patch uses tldraw's loose partial type.
+      editor.updateShape({
+        id: shape.id,
+        type: shape.type,
+        ...(input.position && { x: input.position.x, y: input.position.y }),
+        props: {
+          ...(input.width && { w: input.width }),
+          ...(input.height && { h: input.height }),
+          ...(input.label && "richText" in shape.props && { richText: richText(input.label) }),
+        },
+      } as TLShapePartial<TLShape>);
+      return ok();
+    }
+
+    case "deleteShape": {
+      const input = defs.deleteShape.inputSchema.parse(rawInput);
+      const shape = lookupShape(editor, idMap, input.id);
+      if (!shape) return fail("Unknown shape id");
+      editor.deleteShape(shape.id);
+      return ok();
+    }
+
+    case "createEntityTable": {
+      const input = defs.createEntityTable.inputSchema.parse(rawInput);
+      const rows = input.columns.map(newRow);
+      editor.createShape<EntityTableShape>({
+        id: resolveNewId(idMap, input.id),
+        type: "entity-table",
+        x: input.position.x,
+        y: input.position.y,
+        props: { w: TABLE_WIDTH, h: getTableHeight(rows.length), tableName: input.tableName, rows },
+      });
+      return ok();
+    }
+
+    case "addColumn":
+    case "updateColumn":
+    case "removeColumn": {
+      const { tableId, ...column } = defs[toolName].inputSchema.parse(rawInput);
+      const table = lookupTable(editor, idMap, tableId);
+      if (!table) return fail("Unknown table id");
+      const rows = columnRows(table.props.rows, toolName, column);
+      if (!rows) 
+        return fail(
+    `No column named "${"columnName" in column ? column.columnName : ""}"`);
+      editor.updateShape<EntityTableShape>({
+        id: table.id,
+        type: "entity-table",
+        props: { rows, h: getTableHeight(rows.length) },
+      });
+      return ok();
+    }
+
+    case "connectRelationship": {
+      const input = defs.connectRelationship.inputSchema.parse(rawInput);
+      const fromTable = lookupTable(editor, idMap, input.fromTableId);
+      const toTable = lookupTable(editor, idMap, input.toTableId);
+      if (!fromTable || !toTable) return fail("Unknown table id");
+      return createArrowBetween(
+        editor,
+        resolveNewId(idMap, input.id),
+        { id: fromTable.id, anchor: rowAnchor(fromTable, input.fromColumnName) },
+        { id: toTable.id, anchor: rowAnchor(toTable, input.toColumnName) }
+      );
+    }
+
+    default:
+      return fail(`Unknown canvas tool: ${toolName}`);
+  }
+}
+
+// Returns the table's new rows, or null when the named column doesn't exist.
+
+
+type ColumnInput =
+  | { name: string; dataType: string; isPK: boolean; isFK: boolean }
+  | { 
+    columnName: string;
+     name?: string; 
+     dataType?: string; 
+     isPK?: boolean; 
+     isFK?: boolean 
+    };
+
+
+
+function columnRows(
+    rows: EntityRow[], 
+    toolName: string,
+     input: ColumnInput,
+    ): EntityRow[] | null {
+    // No columnName means addColumn: add it at the end.
+  if (!("columnName" in input)) return [...rows, newRow(input)];
+  if (!rows.some((r) => r.name === input.columnName)) return null;
+  if (toolName === "removeColumn") 
+    return rows.filter((r) => r.name !== input.columnName);
+
+  // updateColumn: apply only the fields gemini actually sent, leaving the rest as they are.
+
+  const { columnName, ...changes } = input;
+  const defined = Object.fromEntries(Object.entries(changes).filter(([, value]) => value !== undefined));
+  return rows.map((r) => (r.name === columnName ? { ...r, ...defined } : r));
+}
+

@@ -7,8 +7,10 @@ import {
   ResizablePanel,
   ResizablePanelGroup,
 } from "@/components/ui/resizable";
+import { useUpgradeDialog } from "@/components/UpgradeDialog";
 
 import { WorkspaceAgentChat } from "@/hooks/use-workspace-agent-chat";
+import { PROMPT_LIMIT_ERROR, UPGRADE_REASONS } from "@/lib/plan-limits";
 import { submitOnEnter } from "@/lib/utils";
 import { isDynamicToolUIPart, isToolUIPart } from "ai";
 import { Wand2, Square, Send } from "lucide-react";
@@ -27,14 +29,17 @@ export function AgentChatPanel({
 
   const { messages, sendMessage, stop, status, error } = chat;
 
+  const openUpgrade = useUpgradeDialog();
+
   const isBusy = status === "submitted" || status === "streaming";
 
   const handleSend = () =>{
     const trimmed = input.trim();
     // Enter must not send mid-response either: a second request running alongside the first.
     // makes the SDK re-add the in-progress assistant message, duplicating its id.
-    if(!trimmed || isReady || isBusy) return;
+    if(!trimmed || !isReady || isBusy) return;
     sendMessage({text: trimmed});
+    setInput("");
   };
 
   return (
@@ -150,7 +155,20 @@ export function AgentChatPanel({
             {/* If the request failed, tell the user what to do next. */}
             {error && (
               <p className="rounded-md border border-white/10 bg-white/3 px-3 py-2 text-xs text-muted-foreground">
-                Something went wrong. Try sending that again.
+                {error.message.includes(PROMPT_LIMIT_ERROR) ? (
+                  <>
+                    You&apos;re out of agent prompts this month.{" "}
+                    <button
+                      type="button"
+                      onClick={() => openUpgrade(UPGRADE_REASONS.prompts)}
+                      className="font-medium text-primary hover:underline"
+                    >
+                      Upgrade
+                    </button>
+                  </>
+                ) : (
+                  "Something went wrong. Try sending that again."
+                )}
               </p>
             )}
           </div>

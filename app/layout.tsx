@@ -1,5 +1,5 @@
 
-import type { Metadata } from "next";
+import type { Metadata, Viewport } from "next";
 import { Bricolage_Grotesque, Geist, Geist_Mono } from "next/font/google";
 import "./globals.css";
 import { TooltipProvider } from "@/components/ui/tooltip";
@@ -28,6 +28,12 @@ const bricolage = Bricolage_Grotesque({
 export const metadata: Metadata = {
   title: "Outpost: Agentic Workspace",
   description: "An AI agent that draws and writes alongside you and your team, live",
+};
+
+export const viewport: Viewport = {
+  width: "device-width",
+  initialScale: 1,
+  interactiveWidget: "resizes-content",
 };
 
 export default function RootLayout({

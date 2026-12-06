@@ -13,3 +13,10 @@ export const DocEditor=dynamic(
         ssr:false,
     },
 );
+
+export const DocViewer = dynamic(
+    ()=>import("@/components/DocViewer").then((m)=>m.DocViewer),
+    {
+        ssr:false,
+    },
+);

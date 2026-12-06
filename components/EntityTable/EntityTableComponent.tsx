@@ -1,36 +1,38 @@
 "use client";
 
 import { Plus, Table2, Trash2 } from "lucide-react";
-import { useEditor, type TLShape } from "tldraw";
+import { useEditor, useValue } from "tldraw";
 import { useEffect, useState, type PointerEvent } from "react";
 import {
   ENTITY_TABLE_HEADER_HEIGHT,
   ENTITY_TABLE_ROW_HEIGHT,
-  entityTableHeight,
+  getTableHeight,
+  newRow,
+  type EntityRow,
+  type EntityTableShape,
   type EntityTableProps,
-  type EntityTableRow,
-} from "./types";
-
-export type EntityTableShape = TLShape<"entity-table">;
+} from "./EntityTableShape";
 
 function stopCanvasPointer(event: PointerEvent<HTMLElement>) {
   event.stopPropagation();
 }
 
-function makeRow(index: number): EntityTableRow {
-  return {
-    id: `column-${crypto.randomUUID()}`,
-    name: `column_${index + 1}`,
-    dataType: "text",
-    isPK: false,
-    isFK: false,
-  };
-}
-
-export function EntityTableComponent({ shape }: { shape: EntityTableShape }) {
+export function EntityTableComponent({
+  shape,
+  readOnly = false,
+}: {
+  shape: EntityTableShape;
+  readOnly?: boolean;
+}) {
   const editor = useEditor();
+  const editorReadOnly = useValue(
+    "entity-table-read-only",
+    () => editor.getInstanceState().isReadonly,
+    [editor],
+  );
+  const isReadOnly = readOnly || editorReadOnly;
   const [tableName, setTableName] = useState(shape.props.tableName);
-  const [rows, setRows] = useState<EntityTableRow[]>(shape.props.rows);
+  const [rows, setRows] = useState<EntityRow[]>(shape.props.rows);
 
   useEffect(() => {
     setTableName(shape.props.tableName);
@@ -47,23 +49,24 @@ export function EntityTableComponent({ shape }: { shape: EntityTableShape }) {
       type: "entity-table",
       props: {
         ...nextProps,
-        h: entityTableHeight(nextRows.length),
+        h: getTableHeight(nextRows.length),
       },
     });
   };
 
-  const commitRows = (nextRows: EntityTableRow[]) => {
+  const commitRows = (nextRows: EntityRow[]) => {
     setRows(nextRows);
     updateShape({ rows: nextRows });
   };
 
-  const updateRow = (rowId: string, updates: Partial<EntityTableRow>) => {
+  const updateRow = (rowId: string, updates: Partial<EntityRow>) => {
     setRows((current) =>
       current.map((row) => (row.id === rowId ? { ...row, ...updates } : row)),
     );
   };
 
-  const addRow = () => commitRows([...rows, makeRow(rows.length)]);
+  const addRow = () =>
+    commitRows([...rows, newRow({ name: `column_${rows.length + 1}` })]);
 
   const deleteRow = (rowId: string) =>
     commitRows(rows.filter((row) => row.id !== rowId));
@@ -87,6 +90,7 @@ export function EntityTableComponent({ shape }: { shape: EntityTableShape }) {
           <input
             aria-label="Table name"
             value={tableName}
+            disabled={isReadOnly}
             onPointerDown={stopCanvasPointer}
             onChange={(event) => setTableName(event.target.value)}
             onBlur={() => updateShape({ tableName: tableName.trim() || "table" })}
@@ -106,6 +110,7 @@ export function EntityTableComponent({ shape }: { shape: EntityTableShape }) {
             <input
               aria-label={`${row.name} column name`}
               value={row.name}
+              disabled={isReadOnly}
               onPointerDown={stopCanvasPointer}
               onChange={(event) => updateRow(row.id, { name: event.target.value })}
               onBlur={() =>
@@ -122,6 +127,7 @@ export function EntityTableComponent({ shape }: { shape: EntityTableShape }) {
             <input
               aria-label={`${row.name} data type`}
               value={row.dataType}
+              disabled={isReadOnly}
               onPointerDown={stopCanvasPointer}
               onChange={(event) => updateRow(row.id, { dataType: event.target.value })}
               onBlur={() => updateShape({ rows })}
@@ -133,6 +139,7 @@ export function EntityTableComponent({ shape }: { shape: EntityTableShape }) {
                 title="Toggle primary key"
                 aria-label={`Toggle primary key for ${row.name}`}
                 aria-pressed={row.isPK}
+                disabled={isReadOnly}
                 onPointerDown={stopCanvasPointer}
                 onClick={() => toggleRowFlag(row.id, "isPK")}
                 className={`rounded px-1 py-0.5 font-mono text-[8px] font-bold ${row.isPK ? "bg-amber-400/20 text-amber-300" : "text-slate-500 hover:bg-white/10 hover:text-slate-300"}`}
@@ -144,6 +151,7 @@ export function EntityTableComponent({ shape }: { shape: EntityTableShape }) {
                 title="Toggle foreign key"
                 aria-label={`Toggle foreign key for ${row.name}`}
                 aria-pressed={row.isFK}
+                disabled={isReadOnly}
                 onPointerDown={stopCanvasPointer}
                 onClick={() => toggleRowFlag(row.id, "isFK")}
                 className={`rounded px-1 py-0.5 font-mono text-[8px] font-bold ${row.isFK ? "bg-sky-400/15 text-sky-300" : "text-slate-500 hover:bg-white/10 hover:text-slate-300"}`}
@@ -154,6 +162,7 @@ export function EntityTableComponent({ shape }: { shape: EntityTableShape }) {
                 type="button"
                 title="Delete column"
                 aria-label={`Delete ${row.name} column`}
+                disabled={isReadOnly}
                 onPointerDown={stopCanvasPointer}
                 onClick={() => deleteRow(row.id)}
                 className="rounded p-0.5 text-slate-600 opacity-0 transition-opacity hover:bg-red-400/10 hover:text-red-300 focus:opacity-100 group-hover:opacity-100"
@@ -167,6 +176,7 @@ export function EntityTableComponent({ shape }: { shape: EntityTableShape }) {
 
       <button
         type="button"
+        disabled={isReadOnly}
         onPointerDown={stopCanvasPointer}
         onClick={addRow}
         className="absolute left-0 top-[calc(100%+4px)] inline-flex items-center gap-1 rounded-md border border-white/10 bg-[#10151d] px-1.5 py-0.5 font-mono text-[9px] text-slate-400 shadow hover:border-white/20 hover:text-slate-100"

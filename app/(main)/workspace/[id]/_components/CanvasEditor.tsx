@@ -24,10 +24,11 @@ import { Prisma } from '@/lib/generated/prisma/client';
 import { saveCanvasContent } from '@/actions/canvas';
 import { EntityTableShapeUtil } from '@/components/EntityTable/EntityTableShapeUtil';
 import {
-    ENTITY_TABLE_DEFAULT_WIDTH,
-    entityTableHeight,
-    type EntityTableRow,
-} from '@/components/EntityTable/types';
+    TABLE_WIDTH,
+    getTableHeight,
+    newRow,
+    type EntityRow,
+} from '@/components/EntityTable/EntityTableShape';
 import "tldraw/tldraw.css";
 import { Database } from 'lucide-react';
 
@@ -38,20 +39,20 @@ function AddEntityTableButton() {
 
     const addTable = () => {
         const viewport = editor.getViewportPageBounds();
-        const rows: EntityTableRow[] = [
-            { id: crypto.randomUUID(), name: "id", dataType: "uuid", isPK: true, isFK: false },
-            { id: crypto.randomUUID(), name: "created_at", dataType: "timestamptz", isPK: false, isFK: false },
+        const rows: EntityRow[] = [
+            newRow({ name: "id", dataType: "uuid", isPK: true }),
+            newRow({ name: "created_at", dataType: "timestamptz" }),
         ];
         const id = createShapeId();
 
         editor.createShape({
             id,
             type: "entity-table",
-            x: viewport.x + (viewport.w - ENTITY_TABLE_DEFAULT_WIDTH) / 2,
-            y: viewport.y + (viewport.h - entityTableHeight(rows.length)) / 2,
+            x: viewport.x + (viewport.w - TABLE_WIDTH) / 2,
+            y: viewport.y + (viewport.h - getTableHeight(rows.length)) / 2,
             props: {
-                w: ENTITY_TABLE_DEFAULT_WIDTH,
-                h: entityTableHeight(rows.length),
+                w: TABLE_WIDTH,
+                h: getTableHeight(rows.length),
                 tableName: "new_table",
                 rows,
             },

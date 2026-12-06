@@ -9,6 +9,7 @@ import { prisma } from "@/lib/prisma";
 import { revalidatePath } from "next/cache";
 import { canAccessWorkspace } from "@/lib/workspace-access";
 import { WorkspaceStatus } from "@/lib/generated/prisma/enums";
+import { randomBytes } from "node:crypto";
 
 function revalidateWorkspaceLists(){
     revalidatePath("/dashboard");
@@ -127,4 +128,33 @@ export async function updateWorkspace(workspaceId: string, name:string){
     revalidateWorkspaceLists();
     revalidatePath(`/workspace/${workspaceId}`);
     return workspace;
+}
+
+export async function setWorkspaceSharing(
+    workspaceId: string,
+    enabled: boolean,
+): Promise<{ shareToken: string | null } | { limit: "sharing" }> {
+    if (!(await canAccessWorkspace(workspaceId))) {
+        throw new Error("Workspace not found");
+    }
+
+    if (enabled) {
+        const workspace = await prisma.workspace.findUniqueOrThrow({
+            where: { id: workspaceId },
+            select: workspaceOwnerselect,
+        });
+        const entitlements = await getEntitlements(
+            workspace.clerkOrgId ?? workspace.creator.clerkId,
+        );
+        if (!entitlements.publicSharing) return { limit: "sharing" };
+    }
+
+    const shareToken = enabled ? randomBytes(24).toString("base64url") : null;
+    await prisma.workspace.update({
+        where: { id: workspaceId },
+        data: { shareToken },
+    });
+
+    revalidatePath(`/workspace/${workspaceId}`);
+    return { shareToken };
 }

@@ -21,6 +21,8 @@ export class SupabaseYjsProvider{
     private channel: RealtimeChannel;
     // True once the channel is connected; nothing is sent before that.
     private subscribed = false;
+    // A channel can finish subscribing after the editor has already unmounted in dev Strict Mode.
+    private destroyed = false;
     // whether onReady has fired; it only fires once.
     private isReady = false;
     private readyTimeout?: ReturnType<typeof setTimeout>;
@@ -53,11 +55,19 @@ export class SupabaseYjsProvider{
             this.sendFullState();
         }) // 2. Join the channel
          .subscribe((status, error) => {
+            if (this.destroyed) return;
             if(status !== "SUBSCRIBED"){
                 //Couldn't connect: open the editor anyway, with the copy saved in Postgres.
                 this.subscribed = false;
                 if (status === "CHANNEL_ERROR" || status === "TIMED_OUT") {
-                    console.error("Supabase document collaboration failed to connect:", error ?? status);
+                    if (error?.message === "channel error: transport failure") {
+                        // Supabase can emit this during a short WebSocket interruption while
+                        // its Realtime client is reconnecting. Keep it out of Next's fatal
+                        // development overlay; server/join errors still use console.error.
+                        console.warn("Supabase document collaboration is reconnecting.");
+                    } else {
+                        console.error("Supabase document collaboration failed to connect:", error ?? status);
+                    }
                 }
                 this.markReady();
                 return;
@@ -128,6 +138,7 @@ export class SupabaseYjsProvider{
 
         // Called when the editor closes:  stop listening, remove our cursor, and leave the channel.
         destroy(){
+            this.destroyed = true;
             clearTimeout(this.readyTimeout);
             this.isReady = true;
             // tell everyone our cursor is gone before we leave.

@@ -8,6 +8,9 @@ const isProtectedRoute = createRouteMatcher([
 ])
 
 export default clerkMiddleware(async (auth, req) => {
+ // Shared workspace tokens are public links; let the page authorize by token and owner plan.
+ if (req.nextUrl.pathname.startsWith("/shared/")) return NextResponse.next();
+
  const {userId} = await auth();
 
  if(!userId && isProtectedRoute(req)){
