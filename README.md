@@ -4,6 +4,10 @@
 
 <img width="1362" height="630" alt="image" src="https://github.com/user-attachments/assets/5cfec601-94d1-4873-80a5-2457f2ad7273" />
 
+## 🚀 Live Demo
+
+[Click here to view the Live Demo](https://outpost-agentic-workspace-platform.vercel.app/)
+
 
 ## Core Features
 - **An AI agent that works on two surfaces.** Ask for "a database schema, documented" and it draws the ERD on the canvas and writes the spec in the doc. Name a surface ("just the doc") and it sticks to it.
