@@ -41,7 +41,10 @@ export const UpgradeDialogProvider = ({children} : {children: ReactNode}) => {
                  )}
              </DialogHeader>
 
-             <PricingTable for={orgId ? "organization" : "user"} />
+             <PricingTable
+               for={orgId ? "organization" : "user"}
+               ctaPosition="top"
+             />
          </DialogContent>
         </Dialog>
       </UpgradeDialogContext.Provider>

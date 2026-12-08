@@ -35,5 +35,11 @@ export function HydratedPricingTable({
 
   if (!hasHydrated) return null;
 
-  return <PricingTable for={subscriberType} appearance={pricingTableAppearance} />;
+  return (
+    <PricingTable
+      for={subscriberType}
+      ctaPosition="top"
+      appearance={pricingTableAppearance}
+    />
+  );
 }
