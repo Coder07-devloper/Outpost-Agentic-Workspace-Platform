@@ -5,8 +5,7 @@
 <img width="1362" height="630" alt="image" src="https://github.com/user-attachments/assets/5cfec601-94d1-4873-80a5-2457f2ad7273" />
 
 
-## What you'll build
-
+## What Ive built
 - **An AI agent that works on two surfaces.** Ask for "a database schema, documented" and it draws the ERD on the canvas and writes the spec in the doc. Name a surface ("just the doc") and it sticks to it.
 - **A tldraw canvas** with a custom ERD table shape: editable columns, primary and foreign key badges, and arrows that snap to rows.
 - **A block-based doc** (BlockNote) with real-time collaboration: live cursors and edits merged with Yjs over Supabase Realtime.
